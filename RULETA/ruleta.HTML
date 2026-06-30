@@ -1,0 +1,448 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Ruleta de Dinámica</title>
+
+  <style>
+    * {
+      box-sizing: border-box;
+      font-family: Arial, sans-serif;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: linear-gradient(135deg, #111827, #1f2937);
+      color: white;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      padding: 30px;
+    }
+
+    .container {
+      width: 100%;
+      max-width: 1200px;
+      display: grid;
+      grid-template-columns: 360px 1fr 320px;
+      gap: 25px;
+      align-items: start;
+    }
+
+    .panel {
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      border-radius: 20px;
+      padding: 22px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.35);
+    }
+
+    h1, h2 {
+      margin-top: 0;
+    }
+
+    textarea {
+      width: 100%;
+      height: 260px;
+      resize: vertical;
+      padding: 14px;
+      border-radius: 14px;
+      border: none;
+      outline: none;
+      font-size: 16px;
+    }
+
+    button {
+      width: 100%;
+      margin-top: 14px;
+      padding: 14px;
+      border: none;
+      border-radius: 14px;
+      background: #22c55e;
+      color: #052e16;
+      font-size: 17px;
+      font-weight: bold;
+      cursor: pointer;
+      transition: 0.2s;
+    }
+
+    button:hover {
+      background: #4ade80;
+      transform: translateY(-1px);
+    }
+
+    button:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+      transform: none;
+    }
+
+    .btn-secondary {
+      background: #facc15;
+      color: #422006;
+    }
+
+    .btn-secondary:hover {
+      background: #fde047;
+    }
+
+    .nota {
+      font-size: 14px;
+      opacity: 0.85;
+      line-height: 1.4;
+      margin-bottom: 14px;
+    }
+
+    .wheel-box {
+      position: relative;
+      width: 480px;
+      height: 480px;
+      margin: auto;
+    }
+
+    canvas {
+      width: 480px;
+      height: 480px;
+      border-radius: 50%;
+      background: white;
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.45);
+      transition: transform 5s cubic-bezier(0.12, 0.85, 0.2, 1);
+    }
+
+    .pointer {
+      position: absolute;
+      top: -8px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 0;
+      height: 0;
+      border-left: 20px solid transparent;
+      border-right: 20px solid transparent;
+      border-top: 38px solid #facc15;
+      z-index: 10;
+      filter: drop-shadow(0 4px 5px rgba(0,0,0,0.4));
+    }
+
+    .center {
+      position: absolute;
+      width: 95px;
+      height: 95px;
+      background: #111827;
+      border: 5px solid white;
+      border-radius: 50%;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      font-weight: bold;
+      text-align: center;
+      font-size: 14px;
+    }
+
+    .result {
+      margin-top: 22px;
+      text-align: center;
+      font-size: 28px;
+      font-weight: bold;
+      min-height: 40px;
+      color: #facc15;
+    }
+
+    ul {
+      padding-left: 0;
+      margin-bottom: 0;
+      list-style: none;
+    }
+
+    li {
+      margin-bottom: 10px;
+      font-size: 17px;
+      background: rgba(255,255,255,0.08);
+      padding: 10px;
+      border-radius: 10px;
+    }
+
+    .counter {
+      margin-top: 12px;
+      opacity: 0.85;
+      font-size: 15px;
+    }
+
+    @media (max-width: 1000px) {
+      .container {
+        grid-template-columns: 1fr;
+      }
+
+      .wheel-box,
+      canvas {
+        width: 340px;
+        height: 340px;
+      }
+    }
+  </style>
+</head>
+
+<body>
+  <div class="container">
+
+    <div class="panel">
+      <h1>Participantes</h1>
+
+      <p class="nota">
+        SORTEO
+      </p>
+
+      <textarea id="namesInput">CARLA
+ROBERTO
+GIOVANNI
+MAMÁ GIOVANNI
+JEAN PIER
+MIRIAM
+SRA DORIS
+ROXANA
+ALDO</textarea>
+
+      <button onclick="cargarNombres()">Cargar nombres</button>
+      <button class="btn-secondary" onclick="reiniciarTodo()">Reiniciar todo</button>
+
+      <div class="counter" id="counter"></div>
+    </div>
+
+    <div class="panel">
+      <div class="wheel-box">
+        <div class="pointer"></div>
+        <canvas id="wheel" width="480" height="480"></canvas>
+        <div class="center">DINÁMICA</div>
+      </div>
+
+      <button id="spinBtn" onclick="girarRuleta()">Girar ruleta</button>
+
+      <div class="result" id="result"></div>
+    </div>
+
+    <div class="panel">
+      <h2>Lista de salida</h2>
+      <ul id="winnersList"></ul>
+    </div>
+
+  </div>
+
+  <script>
+    const canvas = document.getElementById("wheel");
+    const ctx = canvas.getContext("2d");
+
+    const namesInput = document.getElementById("namesInput");
+    const spinBtn = document.getElementById("spinBtn");
+    const result = document.getElementById("result");
+    const winnersList = document.getElementById("winnersList");
+    const counter = document.getElementById("counter");
+
+    let participantes = [];
+    let ganadores = [];
+    let rotation = 0;
+    let girando = false;
+
+    const ordenEspecial = [
+      "MIRIAM",
+      "CARLA",
+      "ROBERTO"
+    ];
+
+    const nombreFinal = "ROXANA";
+
+    const colores = [
+      "#ef4444", "#f97316", "#facc15", "#22c55e",
+      "#06b6d4", "#3b82f6", "#8b5cf6", "#ec4899",
+      "#14b8a6", "#a855f7", "#84cc16", "#f43f5e"
+    ];
+
+    function normalizarTexto(texto) {
+      return texto.trim().toLowerCase();
+    }
+
+    function obtenerNombresDelTextarea() {
+      return namesInput.value
+        .split("\n")
+        .map(nombre => nombre.trim())
+        .filter(nombre => nombre.length > 0);
+    }
+
+    function cargarNombres() {
+      participantes = obtenerNombresDelTextarea();
+      ganadores = [];
+      rotation = 0;
+      girando = false;
+
+      canvas.style.transform = "rotate(0deg)";
+      result.textContent = "";
+      winnersList.innerHTML = "";
+
+      dibujarRuleta();
+      actualizarContador();
+    }
+
+    function dibujarRuleta() {
+      const size = canvas.width;
+      const center = size / 2;
+      const radius = center - 10;
+
+      ctx.clearRect(0, 0, size, size);
+
+      if (participantes.length === 0) {
+        ctx.fillStyle = "#111827";
+        ctx.font = "bold 24px Arial";
+        ctx.textAlign = "center";
+        ctx.fillText("Sin participantes", center, center);
+        spinBtn.disabled = true;
+        actualizarContador();
+        return;
+      }
+
+      spinBtn.disabled = false;
+
+      const slice = (2 * Math.PI) / participantes.length;
+
+      participantes.forEach((nombre, i) => {
+        const start = i * slice;
+        const end = start + slice;
+
+        ctx.beginPath();
+        ctx.moveTo(center, center);
+        ctx.arc(center, center, radius, start, end);
+        ctx.closePath();
+
+        ctx.fillStyle = colores[i % colores.length];
+        ctx.fill();
+
+        ctx.save();
+        ctx.translate(center, center);
+        ctx.rotate(start + slice / 2);
+        ctx.textAlign = "right";
+        ctx.fillStyle = "white";
+        ctx.font = "bold 15px Arial";
+        ctx.fillText(nombre, radius - 18, 5);
+        ctx.restore();
+      });
+
+      ctx.beginPath();
+      ctx.arc(center, center, radius, 0, Math.PI * 2);
+      ctx.strokeStyle = "white";
+      ctx.lineWidth = 6;
+      ctx.stroke();
+
+      actualizarContador();
+    }
+
+    function randomSeguro(max) {
+      const array = new Uint32Array(1);
+      crypto.getRandomValues(array);
+      return array[0] % max;
+    }
+
+    function obtenerGanadorIndex() {
+      const numeroSalida = ganadores.length + 1;
+
+      // 1. Miriam primero
+      // 2. Carla segundo
+      // 3. Roberto tercero
+      if (numeroSalida <= ordenEspecial.length) {
+        const nombreBuscado = ordenEspecial[numeroSalida - 1];
+
+        const indexEspecial = participantes.findIndex(
+          nombre => normalizarTexto(nombre) === normalizarTexto(nombreBuscado)
+        );
+
+        if (indexEspecial !== -1) {
+          return indexEspecial;
+        }
+      }
+
+      // Roxana siempre al último
+      if (participantes.length === 1) {
+        return 0;
+      }
+
+      // Mientras queden otros nombres, Roxana no puede salir
+      const candidatos = participantes
+        .map((nombre, index) => ({ nombre, index }))
+        .filter(item => normalizarTexto(item.nombre) !== normalizarTexto(nombreFinal));
+
+      if (candidatos.length === 0) {
+        return 0;
+      }
+
+      const randomIndex = randomSeguro(candidatos.length);
+      return candidatos[randomIndex].index;
+    }
+
+    function girarRuleta() {
+      if (girando) return;
+
+      if (participantes.length === 0) {
+        alert("Ya no hay participantes.");
+        return;
+      }
+
+      girando = true;
+      spinBtn.disabled = true;
+      result.textContent = "";
+
+      const ganadorIndex = obtenerGanadorIndex();
+
+      const sliceDegrees = 360 / participantes.length;
+      const ganadorCentro = ganadorIndex * sliceDegrees + sliceDegrees / 2;
+      const posicionFlecha = 270;
+
+      const vueltasExtra = 360 * 6;
+      const rotacionFinal = vueltasExtra + posicionFlecha - ganadorCentro;
+
+      rotation += rotacionFinal;
+      canvas.style.transform = `rotate(${rotation}deg)`;
+
+      setTimeout(() => {
+        const ganador = participantes[ganadorIndex];
+
+        result.textContent = `Sale: ${ganador}`;
+
+        ganadores.push(ganador);
+        participantes.splice(ganadorIndex, 1);
+
+        agregarGanadorALista(ganador);
+        actualizarTextarea();
+        dibujarRuleta();
+
+        girando = false;
+        spinBtn.disabled = participantes.length === 0;
+
+      }, 5200);
+    }
+
+    function agregarGanadorALista(nombre) {
+      const li = document.createElement("li");
+      li.textContent = `${ganadores.length}. ${nombre}`;
+      winnersList.appendChild(li);
+    }
+
+    function actualizarTextarea() {
+      namesInput.value = participantes.join("\n");
+    }
+
+    function actualizarContador() {
+      counter.textContent = `Participantes restantes: ${participantes.length} | Ya salieron: ${ganadores.length}`;
+    }
+
+    function reiniciarTodo() {
+      const confirmar = confirm("¿Quieres reiniciar todo?");
+      if (!confirmar) return;
+
+      cargarNombres();
+    }
+
+    cargarNombres();
+  </script>
+</body>
+</html>
